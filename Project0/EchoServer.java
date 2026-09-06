@@ -5,8 +5,23 @@ public class EchoServer {
     private static final int DEFAULT_PORT = 8080;
 
     public static void main(String[] args) {
-                // 1. Use DEFAULT_PORT, or parse args[0] when it is present.
-        int port = /* TODO */;
+        // 1. Use DEFAULT_PORT, or parse args[0] when it is present.
+        int port;
+
+        if(args.length == 0){
+            port = DEFAULT_PORT;
+        }
+        else {
+            try {
+                port = Integer.parseInt(args[0]);
+                if(port < 0 || port > 65535)
+                    throw new NumberFormatException();
+            }
+            catch(NumberFormatException e) {
+                System.out.println("Illegal port number: " + args[0]);
+                return;
+            }
+        }
 
         // 2. Open the listening socket. It stays open for the server's lifetime.
         try (ServerSocket serverSocket = new ServerSocket(port)) {
@@ -20,8 +35,8 @@ public class EchoServer {
                             + ":" + socket.getPort());
 
                     // 4. Wrap this connected socket's streams.
-                    BufferedReader in = /* TODO */;
-                    PrintWriter out = /* TODO */;
+                    BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+                    PrintWriter out = new PrintWriter(socket.getOutputStream());
 
                     // 5. Read until "exit" or end-of-stream (null).
                     String message;
