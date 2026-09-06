@@ -1,0 +1,19 @@
+
+.*~
+*~
+*.swp
+*.bak
+
+# --- VS Code Settings ---
+.vscode/
+.workspace/
+
+# --- Java Compiled Files --- 
+*.class
+*.jar
+*.war
+*.ear
+
+# --- OS Generated Files ---
+.DS_Store
+Thumbs.db
