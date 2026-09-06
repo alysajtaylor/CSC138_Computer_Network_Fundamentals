@@ -42,11 +42,12 @@ public class EchoServer {
                     String message;
                     while ((message = in.readLine()) != null) {
                         System.out.println("Received: \"" + message + "\"");
-                        if (/* message is exit, ignoring case */) {
+                        if (message.equalsIgnoreCase("exit")) {
                             break;
                         }
                         // 6. Reply with the required prefix.
-                        /* TODO: println [ECHO] response */
+                        out.println("[ECHO]: \"" + message + "\""); // message prefix or suffix could be done wrong
+                        out.flush();
                     }
                 } catch (IOException e) {
                     // One failed client should not stop the listening server.
