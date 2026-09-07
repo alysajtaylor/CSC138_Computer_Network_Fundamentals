@@ -46,7 +46,7 @@ public class EchoServer {
                             break;
                         }
                         // 6. Reply with the required prefix.
-                        out.println("[ECHO]: \"" + message + "\""); // message prefix or suffix could be done wrong
+                        out.println("[ECHO]: " + message); // message prefix or suffix could be done wrong
                         out.flush();
                     }
                 } catch (IOException e) {

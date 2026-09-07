@@ -2,7 +2,7 @@ import java.io.*;
 import java.net.*;
 
 public class EchoClient {
-       private static final String DEFAULT_HOST = "localhost";
+    private static final String DEFAULT_HOST = "localhost";
     private static final int DEFAULT_PORT = 8080;
 
     public static void main(String[] args) {
