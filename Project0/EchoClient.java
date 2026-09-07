@@ -7,8 +7,9 @@ public class EchoClient {
 
     public static void main(String[] args) {
         // 1. args[0] overrides host; args[1] overrides port.
-        String host = /* TODO */;
-        int port = /* TODO */;
+        String host = args.length > 0 ? args[0] : DEFAULT_HOST;
+        int port = args.length > 1 ? Integer.parseInt(args[1]) : DEFAULT_PORT;
+
 
         // Do not put System.in in this resource list; closing it is unnecessary.
         try (Socket socket = new Socket(host, port);
@@ -31,15 +32,15 @@ public class EchoClient {
                 }
 
                 // 3. Send exactly one line.
-                /* TODO: send message */
+                serverOut.println(message);
 
                 // 4. For exit, close without waiting for a server response.
-                if (/* message is exit, ignoring case */) {
+                if (message.equalsIgnoreCase("exit")) {
                     break;
                 }
 
                 // 5. Read and display exactly one response line.
-                String response = /* TODO */;
+                String response = serverIn.readLine();
                 if (response == null) {
                     System.out.println("Server closed the connection.");
                     break;
