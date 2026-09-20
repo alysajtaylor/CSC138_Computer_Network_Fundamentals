@@ -120,14 +120,35 @@ public class Gateway {
     }
 
     //`````````````````````````````````````````````````````````````````````
-    // TODO: Read one ASCII HTTP line ending in CRLF.
-    //
+    // Read one ASCII HTTP line ending in CRLF.
     // A bare LF, EOF inside a line, or cumulative request-line/header usage over
     // MAX_HEADER_BYTES is invalid. Include both CRLF bytes in the shared consumed
     // count, but do not include them in the returned string.
     //
     private static String readLine(InputStream input, int[] consumed) throws IOException {
-        throw new UnsupportedOperationException("TODO: implement readLine");
+        // read byte by byte to CRLF
+        var line = new ByteArrayOutputStream();
+        while(true) {
+            int b = input.read();
+            if(b == -1) throw new RequestException("Unexpected EOF");
+            consumed[0]++;
+            if(consumed[0] > MAX_HEADER_BYTES) {
+                throw new RequestException("Request header section too large");
+            }
+            // check for bare \n
+            if (b == '\n') throw new RequestException("Bare LF in request header");
+            
+            // check \r is followed by \n
+            if(b == '\r') {
+                int next = input.read();
+                if(next != '\n') {
+                    throw new RequestException("CR not followed by LF");
+                }
+                consumed[0]++;
+                return line.toString(StandardCharsets.US_ASCII);
+            }
+            line.write(b);
+        }
     }
 
     //`````````````````````````````````````````````````````````````````````
