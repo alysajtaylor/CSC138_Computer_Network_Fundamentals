@@ -210,15 +210,31 @@ public class Gateway {
     }
 
     //`````````````````````````````````````````````````````````````````````
-    // TODO: Frame one UTF-8 plain-text HTTP/1.1 response.
-    //
+    // Frame one UTF-8 plain-text HTTP/1.1 response.
     // Include the status line, Content-Type, byte-oriented Content-Length,
     // Connection: close, any extra headers, and the blank line before the body.
     // Flush the complete header and body to the supplied stream.
     //
     private static void writeResponse(OutputStream output, int status, String reason, String body,
                                        Map<String, String> extraHeaders) throws IOException {
-        throw new UnsupportedOperationException("TODO: implement writeResponse");
+        byte[] bodyBytes = body.getBytes(StandardCharsets.UTF_8);
+        // Content-Length is bodyBytes.length
+        StringBuilder header = new StringBuilder();
+        header.append("HTTP/1.1 ").append(status).append(" ").append(reason).append("\r\n");
+        header.append("Content-Type: text/plain; charset=utf-8\r\n");
+        header.append("Content-Length: ").append(bodyBytes.length).append("\r\n");
+        header.append("Connection: close\r\n");
+        // append extraHeaders
+        for(var entry : extraHeaders.entrySet()) {
+            header.append(entry.getKey()).append(": ").append(entry.getValue()).append("\r\n");
+        }
+        header.append("\r\n"); // end of header
+
+        // write header to output stream as ASCII bytes
+        output.write(header.toString().getBytes(StandardCharsets.US_ASCII));
+        // write body
+        output.write(bodyBytes);
+        output.flush();
     }
 
     //`````````````````````````````````````````````````````````````````````

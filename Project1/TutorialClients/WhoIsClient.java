@@ -29,7 +29,7 @@ public class WhoIsClient {
             }
             String response = buffer.toString(StandardCharsets.US_ASCII);
             System.out.print(response);
-
+            socket.close();
         }
     }
 }

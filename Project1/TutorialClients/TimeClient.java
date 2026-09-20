@@ -24,6 +24,7 @@ public class TimeClient {
             System.out.println("Signed int:      " + signed);
             System.out.println("Unsigned long:    " + unsigned);
             System.out.println("Window (÷ 60):   " + window);
+            socket.close();
         }
     }
 }

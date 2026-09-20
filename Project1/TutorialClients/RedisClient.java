@@ -50,6 +50,7 @@ public class RedisClient {
           } else {
             throw new ProtocolException("Unexpected prefix: " + reply.substring(1));
           }
+          socket.close();
         }
     }
 }
