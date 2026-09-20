@@ -3,6 +3,9 @@ package TutorialClients;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
+import java.io.IOException;
+import java.net.ProtocolException;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
@@ -25,18 +28,28 @@ public class RedisClient {
                 out.flush();
 
             // parse server response
-            var buffer = new ByteArrayOutputStream();
-            int b;
+          int MAX_LINE = 100;
+          var buffer = new ByteArrayOutputStream();
 
-            while(b = in.read() != -1) {
-                if(b == '\r'){
-                    if (b = in.read() == '\n'){
-                        break;
-                    }
+          while(buffer.size() <= MAX_LINE) {
+            int b = in.read();
+            if(b == -1) throw new EOFException("EOF inside line");
+            
+            if(b == '\r') {
+                if(in.read() != '\n') {
+                    throw new IOException("CR not followed by LF");
                 }
-                buffer.write(b);
+                break;
             }
-            String reply = buffer.toString(StandardCharsets.US_ASCII);
+            buffer.write(b);
+          }
+          String reply = buffer.toString(StandardCharsets.US_ASCII);
+          if(reply.startsWith(":")) {
+            long value = Long.parseLong(reply.substring(1));
+            System.out.println("Result: " + value);
+          } else {
+            throw new ProtocolException("Unexpected prefix: " + reply.substring(1));
+          }
         }
     }
 }
