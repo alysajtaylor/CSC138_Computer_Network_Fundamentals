@@ -1,3 +1,4 @@
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
@@ -92,7 +93,6 @@ public class Gateway {
         try {
             client.setSoTimeout(5_000);
             IncomingRequest request = readRequest(client.getInputStream());
-            
             // Use request, backends, and fllm to implement the behavior above.
             //throw new UnsupportedOperationException("TODO: implement serve");
 
@@ -264,7 +264,51 @@ public class Gateway {
     // malformed records.
     //
     private static Tier lookupTier(String userId) throws IOException {
-        throw new UnsupportedOperationException("TODO: implement lookupTier");
+        final int MAX_LINE = 8192;
+        try(var socket = new Socket(BACKEND_HOST, WHOIS_PORT);
+        OutputStream out = socket.getOutputStream();
+        var input = new BufferedInputStream(socket.getInputStream());) {
+            socket.setSoTimeout(TIMEOUT);
+                
+            // send query
+            String userIdCRLF = userId + "\r\n";
+            out.write(userIdCRLF.getBytes(StandardCharsets.US_ASCII));
+            out.flush();
+                
+            // print WhoIs response looking for CRLF
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            byte[] chunk = new byte[1024];
+            int bytesRead;
+            while ((bytesRead = input.read(chunk)) != -1) {
+                buffer.write(chunk, 0, bytesRead);
+                    if (buffer.size() > MAX_LINE) {
+                            throw new IOException("WHOIS response too large");
+                    }
+            }
+            // handle correct tier
+            String response = buffer.toString(StandardCharsets.US_ASCII);
+                
+            // default tier
+            if (response.toLowerCase(Locale.ROOT).contains("no such domain")){
+                return Tier.DEFAULT;
+            }
+
+            String[] lines = response.split("\r?\n");
+            for (String line : lines) {
+                if(line.toLowerCase(Locale.ROOT).startsWith("tier:")) {
+                    String value = line.substring(5).trim().toLowerCase(Locale.ROOT);
+                    if (value.equals("registered")) {
+                        return Tier.REGISTERED;
+                    }else if (value.equals("default")) {
+                        // explicitly handle a returned default tier
+                        return Tier.DEFAULT;
+                } else {
+                    throw new IOException("Unrecognized tier value: " + value);
+                    }
+                }
+            }
+            throw new IOException("Malformed record: missing tier field");
+        }
     }
 
     //`````````````````````````````````````````````````````````````````````
