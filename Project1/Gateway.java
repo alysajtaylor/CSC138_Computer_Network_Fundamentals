@@ -97,6 +97,51 @@ public class Gateway {
             IncomingRequest request = readRequest(client.getInputStream());
             // Use request, backends, and fllm to implement the behavior above.
             //throw new UnsupportedOperationException("TODO: implement serve");
+            if (!request.path().equals("/chat")) {
+                writeResponse(client.getOutputStream(), 404, "Not Found", "Not found.\n");
+                return;
+            }
+            if (!request.method().equals("POST")) {
+                writeResponse(client.getOutputStream(), 405, "Method Not Allowed",
+                "Use POST for /chat.\n", Map.of("Allow", "POST"));
+                return;
+            }
+
+            // get current window and build Redis key
+            String userId = request.headers().get("x-user-id");
+            long window = currentWindow();
+            String key = "usage:" + window + ":" + userId;
+
+            // concurrent WHOIS and Redis
+            var tierFuture = backends.submit(() -> lookupTier(userId));
+            var attemptFuture = backends.submit(() -> increment(key));
+            
+            Tier tier;
+            long attempt;
+            try {
+                tier = tierFuture.get();
+                attempt = attemptFuture.get();
+            } catch (ExecutionException e) {
+                tierFuture.cancel(true);
+                attemptFuture.cancel(true);
+                throw new IOException("Backend call failed", e.getCause());
+            } catch (InterruptedException e) {
+                tierFuture.cancel(true);
+                attemptFuture.cancel(true);
+                Thread.currentThread().interrupt();
+                throw new IOException("Backend call interrupted", e);
+            }
+            // compare attempt number to limit for the tier
+            long limit = (tier == Tier.REGISTERED) ? REGISTERED_LIMIT : DEFAULT_LIMIT;
+            if (attempt > limit) {
+                writeResponse(client.getOutputStream(), 429, "Too Many Requests",
+                "Rate limit exceeded for " + userId + ".\n");
+                return;
+            }
+            // forward the allowed query
+            String query = new String(request.body(), StandardCharsets.UTF_8);
+            String answer = fllm.query(query);
+            writeResponse(client.getOutputStream(), 200, "OK", answer + "\n");
 
         } catch (RequestException exception) {
             writeSafely(client, 400, "Bad Request", exception.getMessage() + "\n");
@@ -112,8 +157,7 @@ public class Gateway {
     }
 
     //`````````````````````````````````````````````````````````````````````
-    // TODO: Parse one request from the supported HTTP/1.1 subset.
-    //
+    // Parse one request from the supported HTTP/1.1 subset.
     // The request line has method, path, and an exact HTTP/1.1 version. Header
     // names are case-insensitive and duplicate names are invalid. Content-Length
     // is required, bounded by MAX_QUERY_BYTES, and determines exactly how many
@@ -188,13 +232,6 @@ public class Gateway {
         if(bodyBytes.length < len){
             throw new RequestException("Body truncation");
         }
-
-        // TODO: Remove: it potentially causes incorrect 400 with wrong method test
-        // seems to work correctly when removed
-        //String body = new String(bodyBytes, StandardCharsets.UTF_8);
-        //if(body.isBlank()){
-        //  throw new RequestException("Empty query");
-        //}
         
         return new IncomingRequest(method, path, Map.copyOf(headerMap), bodyBytes);
     }
@@ -257,8 +294,7 @@ public class Gateway {
     }
 
     //`````````````````````````````````````````````````````````````````````
-    // TODO: Query WHOIS for one caller's account tier.
-    //
+    // Query WHOIS for one caller's account tier.
     // Send the ASCII user ID followed by CRLF, then read the response until EOF.
     // "No such domain:" maps to DEFAULT and is not an error. Otherwise find the
     // case-insensitive Tier field and accept only DEFAULT or REGISTERED. Enforce
@@ -314,8 +350,7 @@ public class Gateway {
     }
 
     //`````````````````````````````````````````````````````````````````````
-    // TODO: Atomically reserve and return this request's attempt number.
-    //
+    // Atomically reserve and return this request's attempt number.
     // Encode one RESP2 array containing INCR and the supplied ASCII key. RESP
     // bulk strings use byte lengths and every protocol line ends in CRLF. A
     // successful reply begins with ':' and contains a signed decimal integer;
