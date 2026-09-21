@@ -34,6 +34,7 @@ public class Gateway {
     private static final int MAX_HEADER_BYTES = 16 * 1024;
     private static final int MAX_QUERY_BYTES = 64 * 1024;
     private static final long SECONDS_PER_WINDOW = 60;
+    private static final int TIMEOUT = 3000;
 
     private static final String BACKEND_HOST = "127.0.0.1";
     private static final int WHOIS_PORT = environmentPort("WHOIS_PORT", 21_043);
@@ -91,25 +92,10 @@ public class Gateway {
         try {
             client.setSoTimeout(5_000);
             IncomingRequest request = readRequest(client.getInputStream());
-
+            
             // Use request, backends, and fllm to implement the behavior above.
             //throw new UnsupportedOperationException("TODO: implement serve");
-            // Temporary test — remove when you start Part 3
-            String query = new String(request.body(), StandardCharsets.UTF_8);
-            String userId = request.headers().get("x-user-id");
-            String reply = "Parsed OK\nUser: " + userId + "\nQuery: " + query + "\n";
 
-            if (!request.path().equals("/chat")) {
-                writeResponse(client.getOutputStream(), 404, "Not Found", "Not found.\n");
-                return;
-            }
-            if (!request.method().equals("POST")) {
-                writeResponse(client.getOutputStream(), 405, "Method Not Allowed",
-                    "Use POST for /chat.\n", Map.of("Allow", "POST"));
-                return;
-            }
-            
-            writeResponse(client.getOutputStream(), 200, "OK", reply);
         } catch (RequestException exception) {
             writeSafely(client, 400, "Bad Request", exception.getMessage() + "\n");
         } catch (Exception exception) {
@@ -244,14 +230,28 @@ public class Gateway {
     }
 
     //`````````````````````````````````````````````````````````````````````
-    // TODO: Obtain the current fixed window from the RFC 868 Time service.
-    //
+    // Obtain the current fixed window from the RFC 868 Time service.
     // The TCP response is exactly four bytes containing an unsigned, big-endian
     // count of seconds since 1900. Reject an incomplete response and divide the
     // decoded value by SECONDS_PER_WINDOW. Bound socket inactivity to 3 seconds.
     //
     private static long currentWindow() throws IOException {
-        throw new UnsupportedOperationException("TODO: implement currentWindow");
+        try (var socket = new Socket(BACKEND_HOST, TIME_PORT)) {
+            socket.setSoTimeout(TIMEOUT);
+
+            InputStream input = socket.getInputStream();
+            byte[] data = input.readNBytes(4);
+
+            if (data.length < 4) {
+                throw new IOException("Sever sent only " + data.length + " bytes");
+            }
+
+            int signed = ByteBuffer.wrap(data).getInt();
+            long unsigned = Integer.toUnsignedLong(signed);
+            long window = unsigned / SECONDS_PER_WINDOW;
+      
+            return window;
+        }
     }
 
     //`````````````````````````````````````````````````````````````````````
