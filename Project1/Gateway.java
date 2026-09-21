@@ -5,7 +5,6 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.ProtocolException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
@@ -25,8 +24,7 @@ import java.util.concurrent.Executors;
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 // Gateway meters plain-text chat requests using three heterogeneous protocol
 // services before forwarding approved queries to the supplied fLLM.
-//
-// Implement the methods marked TODO. The remaining code supplies startup,
+// The remaining code supplies startup,
 // configuration, small defensive helpers, data types, and the fLLM adapter so
 // that your work stays focused on network protocols and concurrent metering.
 //
@@ -79,8 +77,7 @@ public class Gateway {
     }
 
     //`````````````````````````````````````````````````````````````````````
-    // TODO: Handle one client connection from request framing through response.
-    //
+    // Handle one client connection from request framing through response.
     // Accept only POST /chat with a valid X-User-ID, text/plain content, and a
     // nonblank UTF-8 query. Use 404 for another path and 405 with Allow: POST for
     // another method. Obtain the Time window before building the key
@@ -96,7 +93,6 @@ public class Gateway {
             client.setSoTimeout(5_000);
             IncomingRequest request = readRequest(client.getInputStream());
             // Use request, backends, and fllm to implement the behavior above.
-            //throw new UnsupportedOperationException("TODO: implement serve");
             if (!request.path().equals("/chat")) {
                 writeResponse(client.getOutputStream(), 404, "Not Found", "Not found.\n");
                 return;
@@ -223,9 +219,18 @@ public class Gateway {
         }
 
         // read the body
-        int len = Integer.parseInt(headerMap.get("content-length"));
+        String lenStr = headerMap.get("content-length");
+        int len = 0;
+        if (lenStr != null) {
+            try {
+                len = Integer.parseInt(lenStr);
+            } catch (NumberFormatException e) {
+                throw new RequestException("Invalid Content-Length format");
+            }
+        }
+
         if (len < 0 || len > MAX_QUERY_BYTES) {
-            throw new RequestException("Invalid Content-Length");
+            throw new RequestException("Invalid Content-Length bounds");
         }
 
         byte[] bodyBytes = input.readNBytes(len);
