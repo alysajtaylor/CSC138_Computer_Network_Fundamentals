@@ -116,7 +116,81 @@ public class Gateway {
     // body bytes to read. Return immutable headers in an IncomingRequest.
     //
     private static IncomingRequest readRequest(InputStream input) throws IOException {
-        throw new UnsupportedOperationException("TODO: implement readRequest");
+        Map<String, String> headerMap = new HashMap<>();
+        int[] consumed = {0};
+        String requestLine = readLine(input, consumed);
+        String[] parts = requestLine.split(" ");
+        
+        // validate exactly 3 parts to request line
+        if (parts.length != 3) {
+            throw new RequestException("Malformed request line");
+        }
+        // validate correct HTTP version
+        if(!parts[2].equals("HTTP/1.1")) {
+            throw new RequestException("Unsupported HTTP version");
+        }
+        
+        String method = parts[0];
+        String path = parts[1];
+        
+
+        // header section
+        while(true) {
+            String line = readLine(input, consumed);
+            // blank line ends header section
+            if (line.isEmpty()) {
+                break;
+            }
+            
+            // validate Name: value format
+            int colon = line.indexOf(':');
+            if (colon < 0) {
+                throw new RequestException("Malformed header line");
+            }
+            String name = line.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+            String value = line.substring(colon + 1).trim();
+            if (name.isEmpty()) {
+                throw new RequestException("Empty header name");
+            }
+            if (headerMap.containsKey(name)) {
+                throw new RequestException("Duplicate header: " + name);
+            }
+            headerMap.put(name, value);
+        }
+        // validate header contains x-user-id, content-type and content-length
+        // if any fails, RequestException with a descriptive message, these 3 become 400 responses in serve
+        String userId = headerMap.get("x-user-id");
+        if (userId == null) throw new RequestException("Missing X-User-ID header");
+        // validate the userId matches the format
+        if (!userId.matches("[A-Za-z0-9._-]{1,64}")) {
+            throw new RequestException("Invalid X-User-ID format");
+        }
+        // validate content-type
+        String contentType = headerMap.get("content-type");
+        if(contentType == null) throw new RequestException("Missing Content-Type header");
+        // extract the media type
+        String mediaType = contentType.split(";")[0].trim();
+        if(!mediaType.equalsIgnoreCase("text/plain")){
+            throw new RequestException("Content-Type must be text/plain");
+        }
+
+        // read the body
+        int len = Integer.parseInt(headerMap.get("content-length"));
+        if (len < 0 || len > MAX_QUERY_BYTES) {
+            throw new RequestException("Invalid Content-Length");
+        }
+
+        byte[] bodyBytes = input.readNBytes(len);
+        if(bodyBytes.length < len){
+            throw new RequestException("Body truncation");
+        }
+
+        String body = new String(bodyBytes, StandardCharsets.UTF_8);
+        if(body.isBlank()){
+            throw new RequestException("Empty query");
+        }
+        
+        return new IncomingRequest(method, path, Map.copyOf(headerMap), bodyBytes);
     }
 
     //`````````````````````````````````````````````````````````````````````
