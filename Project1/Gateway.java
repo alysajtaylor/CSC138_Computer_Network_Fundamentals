@@ -93,7 +93,23 @@ public class Gateway {
             IncomingRequest request = readRequest(client.getInputStream());
 
             // Use request, backends, and fllm to implement the behavior above.
-            throw new UnsupportedOperationException("TODO: implement serve");
+            //throw new UnsupportedOperationException("TODO: implement serve");
+            // Temporary test — remove when you start Part 3
+            String query = new String(request.body(), StandardCharsets.UTF_8);
+            String userId = request.headers().get("x-user-id");
+            String reply = "Parsed OK\nUser: " + userId + "\nQuery: " + query + "\n";
+
+            if (!request.path().equals("/chat")) {
+                writeResponse(client.getOutputStream(), 404, "Not Found", "Not found.\n");
+                return;
+            }
+            if (!request.method().equals("POST")) {
+                writeResponse(client.getOutputStream(), 405, "Method Not Allowed",
+                    "Use POST for /chat.\n", Map.of("Allow", "POST"));
+                return;
+            }
+            
+            writeResponse(client.getOutputStream(), 200, "OK", reply);
         } catch (RequestException exception) {
             writeSafely(client, 400, "Bad Request", exception.getMessage() + "\n");
         } catch (Exception exception) {
@@ -185,10 +201,12 @@ public class Gateway {
             throw new RequestException("Body truncation");
         }
 
-        String body = new String(bodyBytes, StandardCharsets.UTF_8);
-        if(body.isBlank()){
-            throw new RequestException("Empty query");
-        }
+        // TODO: Remove: it potentially causes incorrect 400 with wrong method test
+        // seems to work correctly when removed
+        //String body = new String(bodyBytes, StandardCharsets.UTF_8);
+        //if(body.isBlank()){
+        //  throw new RequestException("Empty query");
+        //}
         
         return new IncomingRequest(method, path, Map.copyOf(headerMap), bodyBytes);
     }
