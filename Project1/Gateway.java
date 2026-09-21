@@ -1,9 +1,11 @@
 import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.ProtocolException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
@@ -321,7 +323,32 @@ public class Gateway {
     // and do not use GET plus SET.
     //
     private static long increment(String key) throws IOException {
-        throw new UnsupportedOperationException("TODO: implement increment");
+        try(var socket = new Socket(BACKEND_HOST, REDIS_PORT);
+            var out = new BufferedOutputStream(socket.getOutputStream());) {
+            socket.setSoTimeout(TIMEOUT);
+            
+            // send output
+            //String key = "test:myKey";
+            String command = "*2\r\n" 
+                + "$4\r\n"
+                + "INCR\r\n"
+                + "$" + key.length() + "\r\n"
+                + key + "\r\n"; 
+            
+            out.write(command.getBytes(StandardCharsets.US_ASCII));
+            out.flush();
+
+            // parse server response
+            String reply = readBackendLine(socket.getInputStream());
+            if (!reply.startsWith(":")){
+                throw new IOException("Unexpected Redis reply: " + reply);
+            }
+            try {
+            return Long.parseLong(reply.substring(1));
+            } catch (NumberFormatException e) {
+                throw new IOException("Redis reply is not a valid integer", e);
+            }
+        }
     }
 
     //`````````````````````````````````````````````````````````````````````
