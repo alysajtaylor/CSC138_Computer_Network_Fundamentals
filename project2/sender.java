@@ -265,7 +265,20 @@ public class sender {
     private void fillWindow(long now) {
         // TODO: Send new segments while window space exists. Start the timer
         // only when the outstanding flight changes from empty to nonempty.
-        throw incomplete("fillWindow");
+        //throw incomplete("fillWindow");
+        int effectiveWindow = Math.min(cwnd, config.maxWindow());
+        int maxSeqNum = Math.min(totalSegments, base + effectiveWindow);
+        boolean flightWasEmpty = (base == nextSeqNum);
+
+        while (nextSeqNum < maxSeqNum) {
+            transmitFirst(nextSeqNum, now);
+            nextSeqNum++;
+        }
+
+        if (flightWasEmpty && base < nextSeqNum) {
+            timerRunning = true;
+            timerStartedNanos = now;
+        }
     }
 
     /** Provided I/O only. Called with stateLock held; caller advances nextSeqNum. */
@@ -299,7 +312,12 @@ public class sender {
     private void handleAck(int ack, long now) {
         // TODO: Decide whether this ACK advances base, repeats base - 1 while
         // data is outstanding, or is stale/impossible. Ignore the last category.
-        throw incomplete("handleAck");
+        //throw incomplete("handleAck");
+        if (ack >= base) {
+            handleAdvancingAck(ack, now);
+        } else if (ack == base - 1 && base < nextSeqNum) {
+            handleDuplicateAck(ack, now);
+            }
     }
 
     /** Called with stateLock held for a valid advancing cumulative ACK. */
@@ -307,28 +325,102 @@ public class sender {
         // TODO: Advance base; reset duplicate/fast-retransmit state; sample RTT
         // only if segments.get(ack) was never retransmitted; apply ACK credits;
         // restart or stop the timer. Log ACK, optional RTT, then optional CWND.
-        throw incomplete("handleAdvancingAck");
+        //throw incomplete("handleAdvancingAck");
+        int newlyAcked = ack - base + 1;
+        base = ack + 1;
+        duplicateAckCount = 0;
+        fastRetransmittedBase = -1;
+
+        Segment ackedSegment = segments.get(ack);
+        Double sampleMs = null;
+        
+        if (!ackedSegment.retransmitted) {
+            sampleMs = millis(now - ackedSegment.lastSentNanos);
+            updateRtt(sampleMs);
+        }
+
+        applyAckCredits(newlyAcked);
+
+        if (base < nextSeqNum) {
+            timerRunning = true;
+            timerStartedNanos = now;
+        } else {
+            timerRunning = false;
+        }
+        logAck(ack, sampleMs);
+        logCwnd();
     }
 
     /** Called with stateLock held for a qualifying duplicate ACK. */
     private void handleDuplicateAck(int ack, long now) {
         // TODO: Count and log duplicates; on exactly the third, reduce the
         // window and resend only base once for this base. Restart the timer.
-        throw incomplete("handleDuplicateAck");
+        //throw incomplete("handleDuplicateAck");
+        duplicateAckCount++;
+        logDuplicateAck(ack);
+
+        if (duplicateAckCount == 3 && fastRetransmittedBase != base) {
+            ssthresh = Math.max(2, cwnd / 2);
+            cwnd = 1;
+            caAckCredits = 0;
+            
+            retransmit(base, "fast_retransmit", now);
+            fastRetransmittedBase = base;
+            
+            timerRunning = true;
+            timerStartedNanos = now;
+            
+            logFastRetransmit();
+            logCwnd();
+        }
     }
 
     /** Called with stateLock held when the DATA timer expires. */
     private void handleTimeout(long now) {
         // TODO: Double the bounded RTO; reduce cwnd and ssthresh; resend all
         // outstanding segments in ascending order; restart the single timer.
-        throw incomplete("handleTimeout");
+        //throw incomplete("handleTimeout");
+        double rtoBefore = rtoMs;
+        rtoMs = Math.min(MAX_RTO_MS, rtoMs * 2.0);
+        
+        ssthresh = Math.max(2, cwnd / 2);
+        cwnd = 1;
+        caAckCredits = 0;
+        duplicateAckCount = 0;
+        
+        int outstanding = nextSeqNum - base;
+        logTimeout(outstanding, rtoBefore);
+        
+        for (int i = base; i < nextSeqNum; i++) {
+            retransmit(i, "timeout", now);
+        }
+        
+        timerRunning = true;
+        timerStartedNanos = now;
+        logCwnd();
     }
 
     /** Called with stateLock held; count is the number of newly acknowledged segments. */
     private void applyAckCredits(int count) {
         // TODO: Slow start up to ssthresh, then full-window additive increase.
         // Discard credits when cwnd reaches config.maxWindow().
-        throw incomplete("applyAckCredits");
+        //throw incomplete("applyAckCredits");
+        for (int i = 0; i < count; i++) {
+            if (cwnd < ssthresh) {
+                cwnd++;
+            } else {
+                caAckCredits++;
+                if (caAckCredits >= cwnd) {
+                    cwnd++;
+                    caAckCredits -= cwnd;
+                }
+            }
+        }
+    
+        if (cwnd >= config.maxWindow()) {
+            cwnd = config.maxWindow();
+            caAckCredits = 0;
+        }
     }
 
     /** Called with stateLock held for one Karn-eligible RTT sample (milliseconds). */
@@ -336,7 +428,21 @@ public class sender {
         // TODO: First-sample initialization, then Jacobson/Karels EWMA using
         // ALPHA and BETA. Clamp estimated RTT + 4*deviation to the RTO bounds.
         // Record this sample for STATS; a valid sample replaces any backoff.
-        throw incomplete("updateRtt");
+        //throw incomplete("updateRtt");
+        validRttSamples++;
+        rttSampleSumMs += sampleMs;
+
+        if (estimatedRttMs == null) {
+            estimatedRttMs = sampleMs;
+            deviationMs = sampleMs / 2.0;
+        } else {
+            double error = sampleMs - estimatedRttMs;
+            estimatedRttMs += ALPHA * error;
+            deviationMs += BETA * (Math.abs(error) - deviationMs);
+        }
+
+        rtoMs = Math.max(MIN_RTO_MS, Math.min(MAX_RTO_MS, estimatedRttMs + 4.0 * deviationMs));
+        logRtt(sampleMs);
     }
 
     private void runAckReader() {
