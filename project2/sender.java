@@ -237,10 +237,9 @@ public class sender {
 
     /** Called with stateLock held; return a sleep of 1..10 ms until the next check. */
     private long sendStep(long now) {
-        // TODO: Fill available window space, check the one DATA timer, handle
+        // Fill available window space, check the one DATA timer, handle
         // expiration, and choose when to poll again. No new DATA may exceed
         // base + min(cwnd, config.maxWindow()).
-        //throw incomplete("sendStep");
         fillWindow(now);
     
         if (timerRunning) {
@@ -263,9 +262,8 @@ public class sender {
 
     /** Called with stateLock held. A first send advances nextSeqNum exactly once. */
     private void fillWindow(long now) {
-        // TODO: Send new segments while window space exists. Start the timer
+        // Send new segments while window space exists. Start the timer
         // only when the outstanding flight changes from empty to nonempty.
-        //throw incomplete("fillWindow");
         int effectiveWindow = Math.min(cwnd, config.maxWindow());
         int maxSeqNum = Math.min(totalSegments, base + effectiveWindow);
         boolean flightWasEmpty = (base == nextSeqNum);
@@ -310,9 +308,8 @@ public class sender {
 
     /** Called with stateLock held. Raw ACK classification is student work. */
     private void handleAck(int ack, long now) {
-        // TODO: Decide whether this ACK advances base, repeats base - 1 while
+        // Decide whether this ACK advances base, repeats base - 1 while
         // data is outstanding, or is stale/impossible. Ignore the last category.
-        //throw incomplete("handleAck");
         if (ack >= base) {
             handleAdvancingAck(ack, now);
         } else if (ack == base - 1 && base < nextSeqNum) {
@@ -322,10 +319,9 @@ public class sender {
 
     /** Called with stateLock held for a valid advancing cumulative ACK. */
     private void handleAdvancingAck(int ack, long now) {
-        // TODO: Advance base; reset duplicate/fast-retransmit state; sample RTT
+        // Advance base; reset duplicate/fast-retransmit state; sample RTT
         // only if segments.get(ack) was never retransmitted; apply ACK credits;
         // restart or stop the timer. Log ACK, optional RTT, then optional CWND.
-        //throw incomplete("handleAdvancingAck");
         int newlyAcked = ack - base + 1;
         base = ack + 1;
         duplicateAckCount = 0;
@@ -353,9 +349,8 @@ public class sender {
 
     /** Called with stateLock held for a qualifying duplicate ACK. */
     private void handleDuplicateAck(int ack, long now) {
-        // TODO: Count and log duplicates; on exactly the third, reduce the
+        // Count and log duplicates; on exactly the third, reduce the
         // window and resend only base once for this base. Restart the timer.
-        //throw incomplete("handleDuplicateAck");
         duplicateAckCount++;
         logDuplicateAck(ack);
 
@@ -377,9 +372,8 @@ public class sender {
 
     /** Called with stateLock held when the DATA timer expires. */
     private void handleTimeout(long now) {
-        // TODO: Double the bounded RTO; reduce cwnd and ssthresh; resend all
+        // Double the bounded RTO; reduce cwnd and ssthresh; resend all
         // outstanding segments in ascending order; restart the single timer.
-        //throw incomplete("handleTimeout");
         double rtoBefore = rtoMs;
         rtoMs = Math.min(MAX_RTO_MS, rtoMs * 2.0);
         
@@ -402,9 +396,8 @@ public class sender {
 
     /** Called with stateLock held; count is the number of newly acknowledged segments. */
     private void applyAckCredits(int count) {
-        // TODO: Slow start up to ssthresh, then full-window additive increase.
+        // Slow start up to ssthresh, then full-window additive increase.
         // Discard credits when cwnd reaches config.maxWindow().
-        //throw incomplete("applyAckCredits");
         for (int i = 0; i < count; i++) {
             if (cwnd < ssthresh) {
                 cwnd++;
@@ -425,10 +418,9 @@ public class sender {
 
     /** Called with stateLock held for one Karn-eligible RTT sample (milliseconds). */
     private void updateRtt(double sampleMs) {
-        // TODO: First-sample initialization, then Jacobson/Karels EWMA using
+        // First-sample initialization, then Jacobson/Karels EWMA using
         // ALPHA and BETA. Clamp estimated RTT + 4*deviation to the RTO bounds.
         // Record this sample for STATS; a valid sample replaces any backoff.
-        //throw incomplete("updateRtt");
         validRttSamples++;
         rttSampleSumMs += sampleMs;
 
