@@ -240,7 +240,25 @@ public class sender {
         // TODO: Fill available window space, check the one DATA timer, handle
         // expiration, and choose when to poll again. No new DATA may exceed
         // base + min(cwnd, config.maxWindow()).
-        throw incomplete("sendStep");
+        //throw incomplete("sendStep");
+        fillWindow(now);
+    
+        if (timerRunning) {
+            long elapsedNanos = now - timerStartedNanos;
+            long rtoNanos = (long) (rtoMs * 1_000_000.0);
+        
+            if (elapsedNanos >= rtoNanos) {
+                handleTimeout(now);
+                now = System.nanoTime();
+                fillWindow(now);
+                return 1L;
+            } else {
+                long remainingMs = (rtoNanos - elapsedNanos) / 1_000_000;
+                return Math.max(1L, Math.min(10L, remainingMs));
+            }
+        }
+    
+        return 10L;
     }
 
     /** Called with stateLock held. A first send advances nextSeqNum exactly once. */
