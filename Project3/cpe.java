@@ -96,7 +96,7 @@ public class cpe {
 
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 // RoutingController
-// Student work: coordinate topology events, route computation, and publication.
+// coordinate topology events, route computation, and publication.
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //
 final class RoutingController {
@@ -108,7 +108,7 @@ final class RoutingController {
     private boolean initialized;
 
     // One ordered processing path: no overlapping route computations or late stale publications.
-    /** TODO: accept INIT once; reject link changes before initialization.
+    /** accept INIT once; reject link changes before initialization.
      * Apply the event through graph, capture one snapshot, and compute/build all
      * root tables from that snapshot. Publish one complete ForwardingSnapshot.
      * Accepted events advance generation once, even for repeated link states;
@@ -119,7 +119,6 @@ final class RoutingController {
      * See the linked HTML prompt in Canvas Modules for the full contract.
      */
     synchronized AuditRecord handle(TopologyEvent event) {
-        //throw new UnsupportedOperationException("TODO: implement RoutingController.handle");
         // lifecycle validation and graph update
         // start time
         long acceptedNanos = System.nanoTime();
@@ -171,21 +170,20 @@ final class RoutingController {
 
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 // ForwardingTableBuilder
-// Student work: turn a rooted predecessor tree into first-hop forwarding entries.
+// turn a rooted predecessor tree into first-hop forwarding entries.
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //
 final class ForwardingTableBuilder {
-    /** TODO: build a fresh unmodifiable table for paths.source().
+    /** build a fresh unmodifiable table for paths.source().
      * Inputs are a graph snapshot and the valid solver result for that snapshot.
      * Enumerate all known destinations, not just reachable distance-map keys.
      * Distances omit unreachable routers; predecessors omit both unreachable
      * routers and the source. Derive first hops from predecessor chains.
      * Self: (source, 0L, true). Unreachable: RouteEntry.unreachable().
      * Reachable non-self: first hop, solver's Long total cost, true.
-     * Do not mutate the inputs or previous results. See the P3 Prompt in Modules.
+     * Do not mutate the inputs or previous results. 
      */
     Map<String, RouteEntry> build(GraphSnapshot topology, ShortestPathResult paths) {
-        //throw new UnsupportedOperationException("TODO: implement ForwardingTableBuilder.build");
         Map<String, RouteEntry> table = new TreeMap<>();
         String source = paths.source();
 
