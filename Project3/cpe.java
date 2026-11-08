@@ -119,7 +119,51 @@ final class RoutingController {
      * See the linked HTML prompt in Canvas Modules for the full contract.
      */
     synchronized AuditRecord handle(TopologyEvent event) {
-        throw new UnsupportedOperationException("TODO: implement RoutingController.handle");
+        //throw new UnsupportedOperationException("TODO: implement RoutingController.handle");
+        // lifecycle validation and graph update
+        // start time
+        long acceptedNanos = System.nanoTime();
+        switch(event) {
+            case InitialTopology init -> {
+                if(initialized) {
+                    throw new IllegalStateException("Topology already initialized");
+                }
+                graph.initialize(init.nodes(), init.links());
+                initialized = true;
+            }
+
+            case LinkChange link -> {
+                if(!initialized) {
+                    throw new IllegalStateException("Topology not initialized");
+                }
+                graph.change(link.a(), link.b(), link.up(), link.cost());
+            }
+        }
+        // single graph snapshot
+        GraphSnapshot snapshot = graph.snapshot();
+        long computeStartedNanos = System.nanoTime();
+        // shortest path and build forwarding table for every root
+        Map<String, Map<String, RouteEntry>> completeTable = new TreeMap<>();
+        for(String root : snapshot.adjacency().keySet()) {
+            ShortestPathResult paths = solver.compute(snapshot, root);
+            Map<String, RouteEntry> table = builder.build(snapshot, paths);
+            completeTable.put(root, table);
+        }
+        // finish time
+        long computeFinishedNanos = System.nanoTime();
+        // advance generation
+        generation++;
+        forwarding.publish(new ForwardingSnapshot(generation, completeTable));
+        long publishedNanos = System.nanoTime();
+        return new AuditRecord(
+            event.id(),
+            event.type(),
+            generation,
+            acceptedNanos,
+            computeStartedNanos,
+            computeFinishedNanos,
+            publishedNanos
+        );
     }
 
     ForwardingSnapshot current() { return forwarding.current(); }
@@ -152,7 +196,6 @@ final class ForwardingTableBuilder {
                 table.put(destination, new RouteEntry(source,0L, true));
             }
             // reachable non-self routes
-            // consider replacing with getOrDefault
             else if(paths.distances().containsKey(destination)) {
                 long totalCost = paths.distances().get(destination);
                 String current = destination;
