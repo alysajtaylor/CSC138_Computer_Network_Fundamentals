@@ -141,7 +141,37 @@ final class ForwardingTableBuilder {
      * Do not mutate the inputs or previous results. See the P3 Prompt in Modules.
      */
     Map<String, RouteEntry> build(GraphSnapshot topology, ShortestPathResult paths) {
-        throw new UnsupportedOperationException("TODO: implement ForwardingTableBuilder.build");
+        //throw new UnsupportedOperationException("TODO: implement ForwardingTableBuilder.build");
+        Map<String, RouteEntry> table = new TreeMap<>();
+        String source = paths.source();
+
+        // enumerate all destinations
+        for(String destination : topology.adjacency().keySet()) {
+            // self
+            if(destination.equals(source)) {
+                table.put(destination, new RouteEntry(source,0L, true));
+            }
+            // reachable non-self routes
+            // consider replacing with getOrDefault
+            else if(paths.distances().containsKey(destination)) {
+                long totalCost = paths.distances().get(destination);
+                String current = destination;
+                
+                while(paths.predecessors().containsKey(current)) {
+                    String pred = paths.predecessors().get(current);
+                    if(pred.equals(source)) {
+                        break;
+                    }
+                    current = pred;
+                }
+                table.put(destination, new RouteEntry(current, totalCost, true));
+            }
+            // unreachable route
+            else {
+                table.put(destination, RouteEntry.unreachable());
+            }
+        }
+        return Collections.unmodifiableMap(table);
     }
 }
 
