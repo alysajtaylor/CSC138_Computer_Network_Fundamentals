@@ -48,7 +48,8 @@ public class EdgePolicy {
     public boolean allowRateLimit(String ip, long nowMs) {
         TokenBucket bucket = buckets.get(ip);
         if(bucket == null) {
-            buckets.put(ip, new TokenBucket(bucketCapacity, nowMs));
+            bucket = new TokenBucket(bucketCapacity, nowMs);
+            buckets.put(ip, bucket);
         }else {
             double elapsedSec = Math.max(0.0, (nowMs - bucket.lastMs) / 1000.0);
             bucket.tokens = Math.min(bucketCapacity, bucket.tokens + elapsedSec * refillPerSec);
@@ -117,6 +118,21 @@ public class EdgePolicy {
      * 4. Otherwise => ALLOW 200 "OK" with the authenticated user's userId.
      */
     public Main.Decision evaluate(Main.Request req) {
+        // allowRateLimit ---> authBola ---> schema ---> allow
+        if(!allowRateLimit(req.ip, req.timestampMs)) {
+            return new Main.Decision(false, 429, "RATE_LIMIT", "-");
+        }
+        // authBola
+        String authResult = checkAuthAndBola(req.token, req.path);
+        if(authResult.equals("UNAUTHENTICATED")) {
+            return new Main.Decision(false, 401, "UNAUTHENTICATED", "-");
+        }
+        if(!authResult.equals("OK")) {
+            return new Main.Decision(false, 403, authResult, "-");
+        }
+        // schema
+
+        // allow
         return null;
     }
 }
