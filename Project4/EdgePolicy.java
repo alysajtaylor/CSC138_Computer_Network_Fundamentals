@@ -38,7 +38,7 @@ public class EdgePolicy {
     }
 
     /*
-     * TODO (Stage 1): Per-IP token-bucket rate limiter.
+     * (Stage 1): Per-IP token-bucket rate limiter.
      * - Look up 'ip' in 'buckets'. If absent, create a new TokenBucket starting
      *   full (tokens = bucketCapacity, lastMs = nowMs).
      * - Otherwise, compute elapsedSec = Math.max(0.0, (nowMs - lastMs) / 1000.0),
@@ -46,6 +46,18 @@ public class EdgePolicy {
      * - If tokens >= 1.0, consume 1.0 token and return true; else return false.
      */
     public boolean allowRateLimit(String ip, long nowMs) {
+        TokenBucket bucket = buckets.get(ip);
+        if(bucket == null) {
+            buckets.put(ip, new TokenBucket(bucketCapacity, nowMs));
+        }else {
+            double elapsedSec = Math.max(0.0, (nowMs - bucket.lastMs) / 1000.0);
+            bucket.tokens = Math.min(bucketCapacity, bucket.tokens + elapsedSec * refillPerSec);
+            bucket.lastMs = nowMs;
+        }
+        if(bucket.tokens >= 1.0) {
+            bucket.tokens -= 1.0;
+            return true;
+        }
         return false;
     }
 
