@@ -62,7 +62,7 @@ public class EdgePolicy {
     }
 
     /*
-     * TODO (Stage 2): Authentication and BOLA ownership check.
+     * (Stage 2): Authentication and BOLA ownership check.
      * - Return "UNAUTHENTICATED" if token is null, "-", or not in 'tokens'.
      * - Parse path segments after leading '/'. Valid routes start with "users"
      *   or "orders" and have a non-empty second segment (<owner>). Otherwise
@@ -72,7 +72,25 @@ public class EdgePolicy {
      * - Return "OK" when authorized.
      */
     public String checkAuthAndBola(String token, String path) {
-        return "UNAUTHENTICATED";
+        // Return "UNAUTHENTICATED" if token is null, "-", or not in 'tokens'
+        if(token == null || token.equals("-") || !tokens.containsKey(token)) {
+            return "UNAUTHENTICATED";
+        }
+        if(path == null || !path.startsWith("/")) {
+            return "UNKNOWN_ROUTE";
+        }
+
+        String[] segs = path.substring(1).split("/", -1);
+        if(segs.length < 2 || (!segs[0].equals("users") || !segs[0].equals("orders")) && !segs[1].isEmpty()) {
+            return "UNKNOWN_ROUTE";
+        }
+
+        TokenInfo info = tokens.get(token);
+        if(info.role.equals("admin") || info.role.equals("owner")) {
+            return "OK";
+        }
+
+        return "BOLA_FORBIDDEN";
     }
 
     /*
