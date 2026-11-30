@@ -173,10 +173,8 @@ public class EdgePolicy {
         if(!allowRateLimit(req.ip, req.timestampMs)) {
             return new Main.Decision(false, 429, "RATE_LIMIT", "-");
         }
-        TokenInfo info = tokens.get(req.token);
-        return new Main.Decision(true, 200, "OK", info.userId);
+
         // authBola 
-        /*
         String authResult = checkAuthAndBola(req.token, req.path);
         if(authResult.equals("UNAUTHENTICATED")) {
             return new Main.Decision(false, 401, "UNAUTHENTICATED", "-");
@@ -184,14 +182,16 @@ public class EdgePolicy {
         if(!authResult.equals("OK")) {
             return new Main.Decision(false, 403, authResult, "-");
         } 
-        *
+        TokenInfo info = tokens.get(req.token);
+        return new Main.Decision(true, 200, "OK", info.userId);
         // schema
         /*if (!validateSchema(req.method, req.path, req.body)) {
             return new Main.Decision(false, 400, "SCHEMA_INVALID", "-");
-        } */
+        }
         // allow
         //TokenInfo info = tokens.get(req.token);
         //return new Main.Decision(true, 200, "OK", info.userId);
         //return null;
+        */
     }
 }
