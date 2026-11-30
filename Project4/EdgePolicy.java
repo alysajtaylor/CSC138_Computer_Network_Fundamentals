@@ -87,7 +87,7 @@ public class EdgePolicy {
         }
 
         TokenInfo info = tokens.get(token);
-        if(info.role.equals("admin") || info.userId.equals("owner")) {
+        if(info.role.equals("admin") || info.userId.equals(segs[1])) {
             return "OK";
         }
 
