@@ -124,7 +124,7 @@ public class EdgePolicy {
 
             for (String pair : pairs) {
                 int eq = pair.indexOf('=');
-                if (eq <= 0) {
+                if (eq <= 0 || eq >= pair.length() - 1) {
                     return false;
                 }
                 String key = pair.substring(0, eq);
@@ -160,7 +160,7 @@ public class EdgePolicy {
     }
 
     /*
-     * TODO (Stage 4): Evaluate the full defense-in-depth pipeline in order:
+     * (Stage 4): Evaluate the full defense-in-depth pipeline in order:
      * 1. allowRateLimit(req.ip, req.timestampMs) -> false => DENY 429 "RATE_LIMIT"
      * 2. checkAuthAndBola(req.token, req.path):
      *      "UNAUTHENTICATED" => DENY 401 "UNAUTHENTICATED"
@@ -182,16 +182,13 @@ public class EdgePolicy {
         if(!authResult.equals("OK")) {
             return new Main.Decision(false, 403, authResult, "-");
         } 
-        TokenInfo info = tokens.get(req.token);
-        return new Main.Decision(true, 200, "OK", info.userId);
+        
         // schema
-        /*if (!validateSchema(req.method, req.path, req.body)) {
+        if (!validateSchema(req.method, req.path, req.body)) {
             return new Main.Decision(false, 400, "SCHEMA_INVALID", "-");
         }
         // allow
-        //TokenInfo info = tokens.get(req.token);
-        //return new Main.Decision(true, 200, "OK", info.userId);
-        //return null;
-        */
+        TokenInfo info = tokens.get(req.token);
+        return new Main.Decision(true, 200, "OK", info.userId);
     }
 }
