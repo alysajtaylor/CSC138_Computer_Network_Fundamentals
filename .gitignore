@@ -13,6 +13,7 @@
 *.jar
 *.war
 *.ear
+*.log
 
 # --- OS Generated Files ---
 .DS_Store
