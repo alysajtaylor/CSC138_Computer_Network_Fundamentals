@@ -85,7 +85,7 @@ public class EdgePolicy {
         if(segs.length < 2 || (!segs[0].equals("users") && !segs[0].equals("orders")) || segs[1].isEmpty()) {
             return "UNKNOWN_ROUTE";
         }
-
+        // userId.equals(segs[1]) is an ownership check ex: alice can't access bob
         TokenInfo info = tokens.get(token);
         if(info.role.equals("admin") || info.userId.equals(segs[1])) {
             return "OK";
