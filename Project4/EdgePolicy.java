@@ -169,7 +169,7 @@ public class EdgePolicy {
      * 4. Otherwise => ALLOW 200 "OK" with the authenticated user's userId.
      */
     public Main.Decision evaluate(Main.Request req) {
-        // allowRateLimit ---> authBola ---> schema ---> allow
+        // allowRateLimit 429  ---> auth 401 Bola 403 ---> 400 schema ---> allow 200
         if(!allowRateLimit(req.ip, req.timestampMs)) {
             return new Main.Decision(false, 429, "RATE_LIMIT", "-");
         }
@@ -179,6 +179,7 @@ public class EdgePolicy {
         if(authResult.equals("UNAUTHENTICATED")) {
             return new Main.Decision(false, 401, "UNAUTHENTICATED", "-");
         }
+        // unknown route or bola forbidden
         if(!authResult.equals("OK")) {
             return new Main.Decision(false, 403, authResult, "-");
         } 
