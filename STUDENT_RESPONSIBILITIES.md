@@ -7,8 +7,8 @@ This document outlines what was implemented in each project in `CSC138_Computer_
 | Project | Target File(s) | Implemented Scope | Provided Infrastructure |
 |---|---|---|---|
 | **Project 0** — TCP Echo Client/Server (Tutorial) | `EchoServer.java`, `EchoClient.java` | Tutorial project implementing a single-threaded TCP echo server and matching interactive client. | N/A (tutorial walkthrough). |
-| **Project 1** — Model Access Gateway | `Gateway.java`, `TutorialClients/` | `writeResponse()`, `readLine()`, `readRequest()`, `currentWindow()`, `lookupTier()`, `increment()`, `serve()`, plus standalone protocol test clients. | `main()`, `readBackendLine()`, `writeSafely()`, 4-arg `writeResponse()`, `GatewayConfig`, `FakeLLMClient`, `start.sh`, and backend services under `Project1/services/`. |
-| **Project 2** — Reliable Transport Protocol (Sender) | `sender.java` | `sendStep()`, `fillWindow()`, `handleAck()`, `handleAdvancingAck()`, `handleDuplicateAck()`, `handleTimeout()`, `applyAckCredits()`, and `updateRtt()`, plus binary test inputs. | Argument parsing, segmentation/MD5, locking & thread loops (`run()`, `runSendLoop()`, `runAckReader()`), I/O helpers (`transmitFirst()`, `retransmit()`), event logging, `receiver.java`, `proxy.java`, and `test-transfer.sh`. |
+| **Project 1** — Model Access Gateway | `Gateway.java`, `TutorialClients/` | `writeResponse()`, `readLine()`, `readRequest()`, `currentWindow()`, `lookupTier()`, `increment()`, `serve()`, plus standalone tutorial clients. | `main()`, `readBackendLine()`, `writeSafely()`, 4-arg `writeResponse()`, `GatewayConfig`, `FakeLLMClient`, `start.sh`, and backend services under `Project1/services/`. |
+| **Project 2** — Reliable Transport Protocol (Sender) | `sender.java` | `sendStep()`, `fillWindow()`, `handleAck()`, `handleAdvancingAck()`, `handleDuplicateAck()`, `handleTimeout()`, `applyAckCredits()`, and `updateRtt()`. | Argument parsing, segmentation/MD5, locking & thread loops (`run()`, `runSendLoop()`, `runAckReader()`), I/O helpers (`transmitFirst()`, `retransmit()`), event logging, `receiver.java`, `proxy.java`, `test-transfer.sh`, and binary test fixtures (`short.bin`, `medium.bin`, `long.bin`). |
 | **Project 3** — Control Plane Engine (CPE) | `cpe.java` | `RoutingController.handle()` and `ForwardingTableBuilder.build()`. | TCP/JSON server (`main()`, `serve()`, `readLine()`), `TopologyGraph`, `DijkstraSolver`, `ForwardingStore`, record types, `Fields`, `Json`, `ForwardingTests.java`, and `TopologySimulator.py`. |
 | **Project 4** — Edge API Security Policy Engine | `EdgePolicy.java` | `allowRateLimit()`, `checkAuthAndBola()`, `validateSchema()`, and `evaluate()`. | `TokenInfo`, `TokenBucket`, bucket/token maps, `configureBucket()`, `registerToken()`, `Main.java`, `Makefile`, and trace files under `Project4/test_tr/`. |
 
@@ -38,7 +38,7 @@ A concurrent Java 21 HTTP/1.1 gateway that meters plain-text chat requests using
 - `serve()` orchestrates request handling end-to-end: validates route and method (`404`/`405`), fetches the Time window, runs WHOIS and Redis concurrently via virtual threads with cancellation on failure, enforces tier limits (`3` default, `10` registered, returning `429` when exceeded), and forwards approved queries to the fLLM for a `200` response.
 
 **Additional files written:**
-- `Project1/TutorialClients/` (`TimeClient.java`, `WhoIsClient.java`, `RedisClient.java`): standalone client prototypes for testing each backend protocol individually.
+- `Project1/TutorialClients/` (`TimeClient.java`, `WhoIsClient.java`, `RedisClient.java`): standalone client prototypes for each backend protocol.
 
 ### Provided Infrastructure
 - `Gateway.java` scaffolding: `main()`, virtual-thread executors, shutdown hook, `readBackendLine()`, `writeSafely()`, 4-arg `writeResponse()`, `printUsage()`, `environmentPort()`, `Tier`, `GatewayConfig`, `IncomingRequest`, `RequestException`, and `FakeLLMClient`.
@@ -61,12 +61,9 @@ A UDP-based reliable file transfer sender using cumulative ACKs, Go-Back-N retra
 - `applyAckCredits()` updates `cwnd` per newly acknowledged segment using slow start below `ssthresh` and full-window additive increase in congestion avoidance, capped at `maxWindow`.
 - `updateRtt()` initializes RTT state on the first sample, updates smoothed RTT and deviation using Jacobson/Karels EWMA, clamps `RTO = estimated + 4 * deviation` within bounds, records stats, and logs the sample.
 
-**Additional files written:**
-- Binary test fixtures: `project2/short.bin` (777 B), `project2/medium.bin` (8,000 B), and `project2/long.bin` (48,000 B).
-
 ### Provided Infrastructure
 - `sender.java` scaffolding: CLI parsing, segmentation and Base64 encoding, MD5 checksums, `BEGIN`/`END` control messages, locking and thread loops (`run()`, `runSendLoop()`, `runAckReader()`, `shutdownAckReader()`), I/O helpers (`transmitFirst()`, `retransmit()`), and log formatting helpers.
-- `receiver.java`, `proxy.java`, and `test-transfer.sh`.
+- `receiver.java`, `proxy.java`, `test-transfer.sh`, and binary test fixtures (`short.bin`, `medium.bin`, `long.bin`).
 
 ---
 
